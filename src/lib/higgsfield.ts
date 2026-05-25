@@ -1,5 +1,6 @@
 import type { HiggsfieldJob, JobStatusResponse } from "./types";
 
+// Higgsfield REST API — called directly from the browser with the user's own API key
 const BASE = "https://api.higgsfield.ai";
 
 export interface VideoGenParams {
@@ -11,6 +12,22 @@ export interface VideoGenParams {
   mode?: string;
   genre?: string;
   sound?: boolean;
+}
+
+async function hfetch(path: string, apiKey: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(`${BASE}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new Error(`Higgsfield ${res.status}: ${body || res.statusText}`);
+  }
+  return res;
 }
 
 export async function generateVideo(
@@ -28,35 +45,19 @@ export async function generateVideo(
   if (params.genre) body.genre = params.genre;
   if (params.sound !== undefined) body.sound = params.sound;
 
-  const res = await fetch(`${BASE}/v1/generation`, {
+  const res = await hfetch("/v1/generation", apiKey, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
     body: JSON.stringify(body),
   });
 
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Higgsfield API error ${res.status}: ${err}`);
-  }
-
   const data = await res.json();
-  // Higgsfield returns { id, status, ... }
-  return { jobId: data.id ?? data.job_id ?? data.generation_id };
+  const jobId = data.id ?? data.job_id ?? data.generation_id;
+  if (!jobId) throw new Error("Higgsfield returned no job ID");
+  return { jobId };
 }
 
 export async function getJobStatus(jobId: string, apiKey: string): Promise<JobStatusResponse> {
-  const res = await fetch(`${BASE}/v1/generation/${jobId}`, {
-    headers: { Authorization: `Bearer ${apiKey}` },
-  });
-
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`Higgsfield status error ${res.status}: ${err}`);
-  }
-
+  const res = await hfetch(`/v1/generation/${jobId}`, apiKey);
   const data: HiggsfieldJob = await res.json();
 
   const statusMap: Record<string, JobStatusResponse["status"]> = {
@@ -72,22 +73,18 @@ export async function getJobStatus(jobId: string, apiKey: string): Promise<JobSt
   };
 
   const normalized = statusMap[data.status?.toLowerCase()] ?? "pending";
-  const videoUrl = data.output?.[0]?.url;
 
   return {
     jobId,
     status: normalized,
-    videoUrl,
+    videoUrl: data.output?.[0]?.url,
     thumbnailUrl: data.thumbnail_url,
     error: data.error,
   };
 }
 
 export async function checkBalance(apiKey: string): Promise<{ credits: number }> {
-  const res = await fetch(`${BASE}/v1/balance`, {
-    headers: { Authorization: `Bearer ${apiKey}` },
-  });
-  if (!res.ok) throw new Error(`Balance check failed: ${res.status}`);
+  const res = await hfetch("/v1/balance", apiKey);
   const data = await res.json();
   return { credits: data.credits ?? data.balance ?? 0 };
 }

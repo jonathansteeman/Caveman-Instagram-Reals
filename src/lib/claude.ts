@@ -8,7 +8,8 @@ export async function analyzeScript(
   useCaveman = true,
   model = "claude-sonnet-4-6"
 ): Promise<AnalyzeScriptResponse> {
-  const client = new Anthropic({ apiKey });
+  // dangerouslyAllowBrowser: user supplies their own key stored in localStorage
+  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
 
   const systemPrompt = CAVE_PROMPTS.scriptAnalyzer(useCaveman);
   const userContent = useCaveman

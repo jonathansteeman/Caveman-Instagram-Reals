@@ -1,4 +1,3 @@
-"use client";
 import { useState } from "react";
 import { Wand2, Zap, ChevronDown, ChevronUp } from "lucide-react";
 import clsx from "clsx";
@@ -11,7 +10,7 @@ const EXAMPLE_SCRIPT = `🔥 Hook (0-3s): Close-up of hands smashing ice with a 
 
 🎯 Scene 3 (14-20s): Time-lapse: crystal transforms the camp into a modern city.
 
-📣 CTA (20-25s): Text overlay: "Innovation never stops. swipe up."`;
+📣 CTA (20-25s): Text overlay: "Innovation never stops. Swipe up."`;
 
 interface Props {
   onAnalyze: (script: string, caveman: boolean) => void;
@@ -31,7 +30,7 @@ export default function ScriptEditor({ onAnalyze, loading }: Props) {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="font-semibold text-cave-text text-sm">Script Input</h2>
-          <p className="text-cave-muted text-xs mt-0.5">Paste your Reels script — Claude will split it into scenes</p>
+          <p className="text-cave-muted text-xs mt-0.5">Paste your Reels script — Claude splits it into cinematic scenes</p>
         </div>
         <button
           onClick={() => setShowTips(!showTips)}
@@ -64,23 +63,12 @@ export default function ScriptEditor({ onAnalyze, loading }: Props) {
         </div>
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <label className="flex items-center gap-2 cursor-pointer select-none group">
           <div className="relative">
-            <input
-              type="checkbox"
-              checked={caveMode}
-              onChange={(e) => setCaveMode(e.target.checked)}
-              className="sr-only"
-            />
-            <div className={clsx(
-              "w-9 h-5 rounded-full transition-colors",
-              caveMode ? "bg-cave-accent" : "bg-cave-stone"
-            )}>
-              <div className={clsx(
-                "absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform shadow-sm",
-                caveMode ? "translate-x-4" : "translate-x-0"
-              )} />
+            <input type="checkbox" checked={caveMode} onChange={(e) => setCaveMode(e.target.checked)} className="sr-only" />
+            <div className={clsx("w-9 h-5 rounded-full transition-colors", caveMode ? "bg-cave-accent" : "bg-cave-stone")}>
+              <div className={clsx("absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white transition-transform shadow-sm", caveMode ? "translate-x-4" : "translate-x-0")} />
             </div>
           </div>
           <span className="text-xs text-cave-muted group-hover:text-cave-text transition-colors">
@@ -95,28 +83,17 @@ export default function ScriptEditor({ onAnalyze, loading }: Props) {
         </label>
 
         <div className="flex gap-2">
-          <button
-            onClick={() => setScript(EXAMPLE_SCRIPT)}
-            className="cave-btn-ghost text-xs px-3 py-1.5"
-            disabled={loading}
-          >
+          <button onClick={() => setScript(EXAMPLE_SCRIPT)} className="cave-btn-ghost text-xs px-3 py-1.5" disabled={loading}>
             Load example
           </button>
-          <button
-            onClick={() => onAnalyze(script, caveMode)}
-            disabled={loading || !script.trim()}
-            className="cave-btn-primary flex items-center gap-1.5"
-          >
+          <button onClick={() => onAnalyze(script, caveMode)} disabled={loading || !script.trim()} className="cave-btn-primary flex items-center gap-1.5">
             {loading ? (
               <>
-                <span className="animate-spin-slow inline-block w-3 h-3 border-2 border-white/30 border-t-white rounded-full" />
+                <span className="inline-block w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                 Analyzing...
               </>
             ) : (
-              <>
-                <Wand2 size={14} />
-                Analyze Script
-              </>
+              <><Wand2 size={14} /> Analyze Script</>
             )}
           </button>
         </div>

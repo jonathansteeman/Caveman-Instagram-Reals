@@ -1,4 +1,3 @@
-"use client";
 import { useState, useCallback, useRef } from "react";
 import { Play, Layers, Download, AlertCircle } from "lucide-react";
 import ScriptEditor from "./ScriptEditor";
@@ -6,18 +5,21 @@ import SceneCard from "./SceneCard";
 import TokenBadge from "./TokenBadge";
 import type { Scene, AnalyzeScriptResponse } from "@/lib/types";
 import { tokenSavings } from "@/lib/caveman";
+import { analyzeScript } from "@/lib/claude";
+import { generateVideo, getJobStatus } from "@/lib/higgsfield";
 
 interface Props {
   anthropicKey: string;
   higgsfieldKey: string;
   claudeModel: string;
+  onGoConfig: () => void;
 }
 
 function makeId() {
   return Math.random().toString(36).slice(2, 9);
 }
 
-export default function GeneratorPipeline({ anthropicKey, higgsfieldKey, claudeModel }: Props) {
+export default function GeneratorPipeline({ anthropicKey, higgsfieldKey, claudeModel, onGoConfig }: Props) {
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [projectTitle, setProjectTitle] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
@@ -25,7 +27,7 @@ export default function GeneratorPipeline({ anthropicKey, higgsfieldKey, claudeM
   const [totalTokens, setTotalTokens] = useState(0);
   const [compressed, setCompressed] = useState(false);
   const [originalScript, setOriginalScript] = useState("");
-  const pollRefs = useRef<Record<string, NodeJS.Timeout>>({});
+  const pollRefs = useRef<Record<string, ReturnType<typeof setInterval>>>({});
 
   const updateScene = useCallback((id: string, patch: Partial<Scene>) => {
     setScenes((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
@@ -33,7 +35,7 @@ export default function GeneratorPipeline({ anthropicKey, higgsfieldKey, claudeM
 
   const handleAnalyze = async (script: string, caveMode: boolean) => {
     if (!anthropicKey) {
-      setError("Anthropic API key not set. Go to Config page.");
+      setError("Anthropic API key not set.");
       return;
     }
     setAnalyzing(true);
@@ -42,14 +44,7 @@ export default function GeneratorPipeline({ anthropicKey, higgsfieldKey, claudeM
     setOriginalScript(script);
 
     try {
-      const res = await fetch("/api/analyze-script", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ script, apiKey: anthropicKey, useCaveman: caveMode, model: claudeModel }),
-      });
-      const data: AnalyzeScriptResponse & { error?: string } = await res.json();
-      if (!res.ok || data.error) throw new Error(data.error ?? "Analysis failed");
-
+      const data: AnalyzeScriptResponse = await analyzeScript(script, anthropicKey, caveMode, claudeModel);
       setProjectTitle(data.title);
       setTotalTokens(data.tokensUsed);
       setCompressed(data.compressed);
@@ -71,19 +66,12 @@ export default function GeneratorPipeline({ anthropicKey, higgsfieldKey, claudeM
   const startPolling = useCallback(
     (scene: Scene) => {
       if (!scene.jobId) return;
-      const id = setInterval(async () => {
+      const timer = setInterval(async () => {
         try {
-          const res = await fetch(
-            `/api/job-status?jobId=${encodeURIComponent(scene.jobId!)}&apiKey=${encodeURIComponent(higgsfieldKey)}`
-          );
-          const data = await res.json();
+          const data = await getJobStatus(scene.jobId!, higgsfieldKey);
           if (data.status === "completed" && data.videoUrl) {
             clearInterval(pollRefs.current[scene.id]);
-            updateScene(scene.id, {
-              status: "done",
-              videoUrl: data.videoUrl,
-              thumbnailUrl: data.thumbnailUrl,
-            });
+            updateScene(scene.id, { status: "done", videoUrl: data.videoUrl, thumbnailUrl: data.thumbnailUrl });
           } else if (data.status === "failed") {
             clearInterval(pollRefs.current[scene.id]);
             updateScene(scene.id, { status: "error", errorMsg: data.error ?? "Generation failed" });
@@ -92,7 +80,7 @@ export default function GeneratorPipeline({ anthropicKey, higgsfieldKey, claudeM
           // keep polling on transient errors
         }
       }, 5000);
-      pollRefs.current[scene.id] = id;
+      pollRefs.current[scene.id] = timer;
     },
     [higgsfieldKey, updateScene]
   );
@@ -100,25 +88,17 @@ export default function GeneratorPipeline({ anthropicKey, higgsfieldKey, claudeM
   const handleGenerate = useCallback(
     async (scene: Scene) => {
       if (!higgsfieldKey) {
-        setError("Higgsfield API key not set. Go to Config page.");
+        setError("Higgsfield API key not set.");
         return;
       }
       updateScene(scene.id, { status: "generating", errorMsg: undefined });
       try {
-        const res = await fetch("/api/generate-video", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            prompt: scene.visualPrompt,
-            model: scene.model,
-            duration: scene.duration,
-            apiKey: higgsfieldKey,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok || data.error) throw new Error(data.error ?? "Failed to start generation");
-        updateScene(scene.id, { status: "polling", jobId: data.jobId });
-        startPolling({ ...scene, jobId: data.jobId });
+        const { jobId } = await generateVideo(
+          { model: scene.model, prompt: scene.visualPrompt, aspect_ratio: "9:16", duration: scene.duration },
+          higgsfieldKey
+        );
+        updateScene(scene.id, { status: "polling", jobId });
+        startPolling({ ...scene, jobId });
       } catch (e) {
         updateScene(scene.id, {
           status: "error",
@@ -163,11 +143,7 @@ export default function GeneratorPipeline({ anthropicKey, higgsfieldKey, claudeM
               <p className="text-xs text-cave-muted mt-0.5">{scenes.length} scenes detected</p>
             </div>
             <div className="flex items-center gap-3 flex-wrap">
-              <TokenBadge
-                tokensUsed={totalTokens}
-                compressed={compressed}
-                savedPct={savings?.pct}
-              />
+              <TokenBadge tokensUsed={totalTokens} compressed={compressed} savedPct={savings?.pct} />
               {pendingCount > 0 && !anyActive && (
                 <button
                   onClick={handleGenerateAll}
@@ -203,7 +179,7 @@ export default function GeneratorPipeline({ anthropicKey, higgsfieldKey, claudeM
             <div className="flex items-center gap-2 text-xs text-cave-muted border border-cave-border rounded-lg p-3">
               <AlertCircle size={12} className="text-cave-fire" />
               Higgsfield API key not configured.{" "}
-              <a href="/config" className="text-cave-accent hover:underline">Set it up in Config →</a>
+              <button onClick={onGoConfig} className="text-cave-accent hover:underline">Set it up in Config →</button>
             </div>
           )}
         </div>

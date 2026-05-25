@@ -1,4 +1,3 @@
-"use client";
 import { Play, Loader2, AlertCircle, CheckCircle2, Clock, Download, RefreshCw } from "lucide-react";
 import clsx from "clsx";
 import type { Scene } from "@/lib/types";
