@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm:*)",
+      "Bash(npx:*)",
+      "Bash(node:*)",
+      "Bash(git:*)",
+      "Bash(find:*)",
+      "Bash(grep:*)"
+    ]
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const f=require('fs'),p=require('path'),flagFile=p.join(process.env.HOME||'','.claude','.caveman-active');if(fs.existsSync(flagFile)){process.stdout.write('[CAVE] token-compress=on. short reply. no filler. ');}\" 2>/dev/null || true"
+          }
+        ]
+      }
+    ]
+  }
+}

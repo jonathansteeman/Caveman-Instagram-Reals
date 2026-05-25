@@ -1,0 +1,75 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --cave-bg: #0a0a0f;
+  --cave-surface: #13131a;
+  --cave-border: #1e1e2e;
+  --cave-accent: #7c3aed;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  background-color: var(--cave-bg);
+  color: #e2e2f0;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track { background: var(--cave-bg); }
+::-webkit-scrollbar-thumb {
+  background: var(--cave-border);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--cave-accent); }
+
+@layer components {
+  .cave-card {
+    @apply bg-cave-surface border border-cave-border rounded-xl p-4;
+  }
+
+  .cave-input {
+    @apply w-full bg-cave-stone border border-cave-border rounded-lg px-3 py-2
+           text-cave-text placeholder-cave-muted
+           focus:outline-none focus:border-cave-accent focus:ring-1 focus:ring-cave-accent
+           transition-colors text-sm;
+  }
+
+  .cave-btn {
+    @apply px-4 py-2 rounded-lg font-medium text-sm transition-all duration-200
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .cave-btn-primary {
+    @apply cave-btn bg-cave-accent hover:bg-cave-accent-glow text-white
+           shadow-lg shadow-cave-accent/20 hover:shadow-cave-accent/40;
+  }
+
+  .cave-btn-ghost {
+    @apply cave-btn border border-cave-border hover:border-cave-accent
+           text-cave-muted hover:text-cave-text;
+  }
+
+  .status-badge {
+    @apply inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium;
+  }
+
+  .shimmer-bg {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(124, 58, 237, 0.15) 50%,
+      transparent 100%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 2s linear infinite;
+  }
+}
